@@ -119,3 +119,13 @@ class VPotEvent(McuEvent):
     mode: int
     value: int
     center_led: bool
+
+
+@dataclass(frozen=True)
+class IdentityQueryEvent(McuEvent):
+    """MIDI Universal Identity Request von der DAW.
+
+    :param device_id: Geraete-ID (meistens 0x7F fuer alle Geraete).
+    """
+
+    device_id: int

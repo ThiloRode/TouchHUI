@@ -8,6 +8,7 @@ from touchcontrol.mcu import (
     ButtonEvent,
     FaderEvent,
     HostConnectionQueryEvent,
+    IdentityQueryEvent,
     LcdEvent,
     McuDecoder,
     MeterEvent,
@@ -120,10 +121,21 @@ def test_decode_host_connection_query_extender():
 
 
 def test_decode_unbekannter_sysex_liefert_none():
-    """Fremder SysEx (z. B. Universal Device Inquiry) -> None, kein Fehler."""
+    """Fremder SysEx (nicht MCU und nicht Universal Identity Request) -> None, kein Fehler."""
     decoder = McuDecoder()
-    # Universal Device Inquiry: F0 7E 7F 06 01 F7
-    assert decoder.decode([0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7]) is None
+    # Unbekannter Universal SysEx (z.B. sub-ID 0x99 statt 0x01/0x02): F0 7E 7F 06 99 F7
+    assert decoder.decode([0xF0, 0x7E, 0x7F, 0x06, 0x99, 0xF7]) is None
+    # Ganz anderer SysEx:
+    assert decoder.decode([0xF0, 0x01, 0x02, 0xF7]) is None
+
+
+def test_decode_identity_query_event():
+    """Universal Identity Request -> IdentityQueryEvent."""
+    decoder = McuDecoder()
+    # Identity Request: F0 7E 7F 06 01 F7
+    event = decoder.decode([0xF0, 0x7E, 0x7F, 0x06, 0x01, 0xF7])
+    assert isinstance(event, IdentityQueryEvent)
+    assert event.device_id == 0x7F
 
 
 def test_decode_lcd_untere_zeile_liefert_lcdevent():

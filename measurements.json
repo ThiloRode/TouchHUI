@@ -1,0 +1,87 @@
+{
+  "daw": "cubase",
+  "measured_at": "2026-07-03T13:58:53",
+  "channel": 0,
+  "fader": {
+    "bottom": 0,
+    "top": 15280,
+    "p6": 15280,
+    "p3": 13933,
+    "unity": 12864,
+    "m3": 11518,
+    "m6": 10476,
+    "m10": 8848,
+    "m12": 8343,
+    "m18": 7134,
+    "m24": 5869,
+    "m36": 3466,
+    "m48": 1923,
+    "MAX_14BIT": 15280,
+    "unity_position": 0.8419,
+    "m60": 736,
+    "m72": 369,
+    "m80": 234,
+    "m96": 93
+  },
+  "vpot": {
+    "L100": 17,
+    "L75": 18,
+    "L50": 19,
+    "L25": 21,
+    "C": 86,
+    "R25": 23,
+    "R50": 25,
+    "R75": 26,
+    "R100": 27
+  },
+  "meter": {
+    "silence": {
+      "dbfs": "Stille",
+      "level": 0
+    },
+    "m40": {
+      "dbfs": "−40 dBFS",
+      "level": 1
+    },
+    "m30": {
+      "dbfs": "−30 dBFS",
+      "level": 3
+    },
+    "m24": {
+      "dbfs": "−24 dBFS",
+      "level": 4
+    },
+    "m18": {
+      "dbfs": "−18 dBFS",
+      "level": 5
+    },
+    "m12": {
+      "dbfs": "−12 dBFS",
+      "level": 7
+    },
+    "m6": {
+      "dbfs": "−6 dBFS",
+      "level": 9
+    },
+    "m3": {
+      "dbfs": "−3 dBFS",
+      "level": 10
+    },
+    "clip": {
+      "dbfs": "Clip/Max",
+      "level": 12
+    },
+    "p0": {
+      "dbfs": "0 dBFS",
+      "level": 11
+    },
+    "p3": {
+      "dbfs": "+3 dBFS",
+      "level": 12
+    },
+    "p6": {
+      "dbfs": "+6 dBFS",
+      "level": 12
+    }
+  }
+}

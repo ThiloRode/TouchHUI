@@ -24,7 +24,6 @@ from typing import Callable, List
 
 from touchcontrol.mcu.constants import (
     MUTE_BASE,
-    REC_BASE,
     SELECT_BASE,
     SOLO_BASE,
 )
@@ -164,9 +163,7 @@ class MixerState:
         """
         note = event.note
 
-        if REC_BASE <= note < REC_BASE + self.channel_count:
-            self.channels[note - REC_BASE].update(rec=event.pressed)
-        elif SOLO_BASE <= note < SOLO_BASE + self.channel_count:
+        if SOLO_BASE <= note < SOLO_BASE + self.channel_count:
             self.channels[note - SOLO_BASE].update(solo=event.pressed)
         elif MUTE_BASE <= note < MUTE_BASE + self.channel_count:
             self.channels[note - MUTE_BASE].update(mute=event.pressed)

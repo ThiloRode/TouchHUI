@@ -4,10 +4,10 @@ Verbindet die optisch aufwendigen Controls aus :mod:`touchcontrol.ui.controls`
 (:class:`ModernFader`, :class:`ModernPanner`, :class:`ChannelToggleButton`) mit
 der bestehenden bidirektionalen MIDI-Anbindung:
 
-* **Kanalname** (oben, kommt per LCD-SysEx von der DAW)
+* **Kanalname** (im BottomNavStrip, kommt per LCD-SysEx von der DAW)
 * **Panner** (V-Pot, relative MCU-Schritte)
 * **Fader** mit integriertem Pegelmeter (Pitch-Bend, dB-Skala)
-* **Taster** M / S / R / SEL (feedback-gesteuert)
+* **Taster/Gesten** M / S / SEL (feedback-gesteuert, REC deaktiviert)
 
 Das Widget registriert sich als Observer auf dem uebergebenen
 :class:`~touchcontrol.model.ChannelState`. Bewegt die DAW den Fader, folgt der
@@ -20,21 +20,19 @@ from __future__ import annotations
 
 from kivy.app import App
 from kivy.graphics import Color, Rectangle
+from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.gridlayout import GridLayout
-from kivy.uix.label import Label
 
 from touchcontrol.midi import MidiBackend
 from touchcontrol.mcu import McuEncoder
 from touchcontrol.mcu.constants import (
     MUTE_BASE,
-    REC_BASE,
     SELECT_BASE,
     SOLO_BASE,
 )
 from touchcontrol.model import ChannelState
 
-from .controls import ChannelToggleButton, ModernFader, ModernPanner
+from .controls import ModernFader, ModernPanner
 
 # Wie viele relative V-Pot-Schritte entsprechen einem vollen Pan-Weg (0.0->1.0)?
 # MCU-V-Pots sind relative Encoder; Cubase rechnet Schritte in Pan-Bewegung um.
@@ -42,8 +40,10 @@ from .controls import ChannelToggleButton, ModernFader, ModernPanner
 # Endanschlaege (L100/R100) sicher erreicht - Cubase begrenzt selbst.
 PAN_SWEEP_TICKS = 132
 
-# Maximaler Pegel eines MCU-MeterEvents (0-15) -> normiert auf 0.0-1.0.
-_METER_MAX = 15.0
+# Maximaler Pegel eines MCU-MeterEvents fuer normale Aussteuerung (0 dBFS).
+# Beide DAWs (Cubase + Ableton) senden max. Stufe 11 fuer 0 dBFS.
+# Cubase nutzt Stufe 12 als Clip-Indikator. Korrekt: /11, nicht /15.
+_METER_MAX = 11.0
 
 
 class ChannelStripWidget(BoxLayout):
@@ -61,7 +61,12 @@ class ChannelStripWidget(BoxLayout):
         encoder: McuEncoder,
         **kwargs,
     ) -> None:
-        super().__init__(orientation="vertical", spacing=10, padding=4, **kwargs)
+        super().__init__(
+            orientation="vertical",
+            spacing=dp(6),
+            padding=[dp(4), dp(22), dp(4), dp(4)],
+            **kwargs,
+        )
 
         self._state = channel_state
         self._backend = backend
@@ -100,70 +105,18 @@ class ChannelStripWidget(BoxLayout):
             app.bind(widget_bg_color=self._apply_bg_color)
             self._apply_bg_color(app, app.widget_bg_color)
 
-        # --- Kanalname (oben, theme-reaktiv) ---
-        accent = list(app.accent_color) if app is not None and hasattr(app, "accent_color") else [0.0, 0.67, 1.0, 1.0]
-        self._name_label = Label(
-            text=f"CH {ch + 1}",
-            size_hint=(1, None),
-            height=88,
-            font_size=36,
-            bold=True,
-            color=accent,
-        )
-        if app is not None and hasattr(app, "accent_color"):
-            app.bind(accent_color=lambda _i, c: setattr(self._name_label, "color", c))
-        self.add_widget(self._name_label)
-
-        # --- Panner (V-Pot) ---
-        self._panner = ModernPanner(size_hint=(1, None), height=160)
+        # --- Panner (oben, V-Pot) – Doppeltap = Center, Single-Tap = SELECT ---
+        self._panner = ModernPanner(size_hint=(1, 0.18))
         self._panner.bind(pan_value=self._on_pan_value)
+        self._panner.on_single_tap = self._on_select_pan_tap
         self.add_widget(self._panner)
 
         # --- Fader mit integriertem Pegelmeter ---
-        self._fader = ModernFader(size_hint=(1, 1))
+        self._fader = ModernFader(size_hint=(1, 0.82))
         self._fader.bind(value=self._on_fader_value)
+        self._fader.on_long_press = self._on_mute_longpress
+        self._fader.on_single_tap = self._on_solo_tap
         self.add_widget(self._fader)
-
-        # --- Taster M / S / R / SEL (2x2) ---
-        # Die Grid-Hoehe wird reaktiv aus der tatsaechlichen Breite berechnet,
-        # damit die Zellen unabhaengig von der Kanalbreite immer quadratisch
-        # bleiben (siehe _square_button_grid).
-        btn_grid = GridLayout(
-            cols=2,
-            rows=2,
-            size_hint=(1, None),
-            spacing=6,
-            padding=[10, 0, 10, 8],
-        )
-        btn_grid.bind(width=self._square_button_grid)
-        self._btn_mute = ChannelToggleButton(text="M", font_size=22)
-        self._btn_solo = ChannelToggleButton(text="S", font_size=22)
-        self._btn_rec = ChannelToggleButton(text="R", font_size=22)
-        self._btn_select = ChannelToggleButton(text="SEL", font_size=18)
-        # Taster sind feedback-gesteuert: Druck sendet nur, der LED-Zustand
-        # kommt von der DAW zurueck (siehe _on_button_press).
-        self._btn_mute.bind(on_press=lambda *_a: self._on_button_press(MUTE_BASE))
-        self._btn_solo.bind(on_press=lambda *_a: self._on_button_press(SOLO_BASE))
-        self._btn_rec.bind(on_press=lambda *_a: self._on_button_press(REC_BASE))
-        self._btn_select.bind(on_press=lambda *_a: self._on_button_press(SELECT_BASE))
-        btn_grid.add_widget(self._btn_mute)
-        btn_grid.add_widget(self._btn_solo)
-        btn_grid.add_widget(self._btn_rec)
-        btn_grid.add_widget(self._btn_select)
-        self.add_widget(btn_grid)
-
-    def _square_button_grid(self, grid, width: float) -> None:
-        """Grid-Hoehe so setzen, dass jede Zelle das Verhaeltnis 2:3 (H:B) hat.
-
-        Zellbreite = (Breite - horizontales Padding - Spalten-Spacing) / 2,
-        Zellhoehe  = Zellbreite * 2/3 (flachere Taster). Die Gesamthoehe ergibt
-        sich aus zwei Zeilen plus Zeilen-Spacing und oberem/unterem Padding.
-        """
-        pad_l, pad_t, pad_r, pad_b = grid.padding
-        spacing_x, spacing_y = grid.spacing
-        cell_w = max(0.0, (width - pad_l - pad_r - spacing_x) / 2.0)
-        cell_h = cell_w * 2.0 / 3.0
-        grid.height = cell_h * 2 + spacing_y + pad_t + pad_b
 
     # ------------------------------------------------------------------
     # Hintergrund / Theme
@@ -182,11 +135,31 @@ class ChannelStripWidget(BoxLayout):
     def _on_fader_value(self, _instance, value: float) -> None:
         """Benutzer hat den Fader gezogen -> MCU-Pitch-Bend senden."""
         if not self._updating_from_daw:
-            # Modell mit der UI synchron halten (sonst setzt ein spaeteres
-            # State-Update wegen eines anderen Feldes den Fader zurueck).
             self._state.fader_position = value
             msg = self._encoder.fader_position(self._state.channel, value)
             self._backend.send(msg)
+
+    # ------------------------------------------------------------------
+    # Gesture-Callbacks (ersetzen die Buttons)
+    # ------------------------------------------------------------------
+
+    def _bang(self, base: int) -> None:
+        """Note-Bang (Press+Release) fuer Kanal-Taster senden."""
+        note = base + self._state.channel
+        for msg in self._encoder.button_bang(note):
+            self._backend.send(msg)
+
+    def _on_mute_longpress(self) -> None:
+        """Long-Press auf Fader -> MUTE toggling."""
+        self._bang(MUTE_BASE)
+
+    def _on_solo_tap(self) -> None:
+        """Single-Tap auf Fader -> SOLO toggling."""
+        self._bang(SOLO_BASE)
+
+    def _on_select_pan_tap(self) -> None:
+        """Single-Tap auf Pan -> SELECT toggling."""
+        self._bang(SELECT_BASE)
 
     # ------------------------------------------------------------------
     # Pan-Callbacks (relative V-Pot-Schritte)
@@ -227,55 +200,27 @@ class ChannelStripWidget(BoxLayout):
             self._backend.send(self._encoder.vpot_rotate(channel, rest))
 
     # ------------------------------------------------------------------
-    # Taster
-    # ------------------------------------------------------------------
-
-    def _send_bang(self, note: int) -> None:
-        """Note-Bang (Press + Release) ueber das Backend senden."""
-        for msg in self._encoder.button_bang(note):
-            self._backend.send(msg)
-
-    def _on_button_press(self, base_note: int) -> None:
-        """Pro-Kanal-Taster gedrueckt -> Note-Bang fuer diesen Kanal senden."""
-        if self._updating_from_daw:
-            return
-        self._send_bang(base_note + self._state.channel)
-        # Lokales Toggle rueckgaengig machen - die DAW liefert den echten Zustand.
-        self._sync_buttons_from_state()
-
-    def _sync_buttons_from_state(self) -> None:
-        """Alle Taster-LEDs aus dem aktuellen ChannelState setzen."""
-        s = self._state
-        self._btn_rec.active = s.rec
-        self._btn_solo.active = s.solo
-        self._btn_mute.active = s.mute
-        self._btn_select.active = s.select
-
-    # ------------------------------------------------------------------
     # Observer-Callback
     # ------------------------------------------------------------------
 
     def _on_state_changed(self, state: ChannelState) -> None:
-        """ChannelState hat sich geaendert -> UI aktualisieren.
-
-        Wird immer aus dem Kivy-Hauptthread aufgerufen (via Clock), deshalb
-        sind alle Kivy-Operationen hier sicher.
-        """
+        """ChannelState hat sich geaendert -> UI aktualisieren."""
         self._updating_from_daw = True
         try:
-            # Fader/Pan nur nachfuehren, wenn der Benutzer sie gerade NICHT
-            # haelt (Touch-Latch verhindert Zittern/Springen durch DAW-Echo).
             if not self._fader.touch_active:
                 self._fader.value = state.fader_position
             if not self._panner.touch_active:
                 self._panner.pan_value = state.pan * 2.0 - 1.0
                 self._pan_value = state.pan
-            self._name_label.text = (
-                state.name if state.name else f"CH {state.channel + 1}"
-            )
             self._fader.meter_frac = max(
                 0.0, min(1.0, state.meter_level / _METER_MAX)
             )
-            self._sync_buttons_from_state()
+            # Visuelle Zustands-Anzeige (ersetzt die alten Button-LEDs)
+            # MUTE: gesamter Fader blasser
+            self._fader.opacity = 0.10 if state.mute else 1.0
+            # SOLO: Tick-Linien farblich hervorgehoben (in ModernFader.draw_scale)
+            self._fader.soloed = state.solo
+            # REC ist global deaktiviert.
+            self._fader.recording = False
         finally:
             self._updating_from_daw = False

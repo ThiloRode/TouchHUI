@@ -6,6 +6,7 @@ from .channel_strip import ChannelStripWidget
 from .controls import ChannelToggleButton, ModernFader, ModernPanner
 from .mixer_view import MixerView
 from .settings_view import SettingsView
+from .style_view import StyleView
 from .swipe_strip import SwipeStrip
 
 __all__ = [
@@ -17,5 +18,6 @@ __all__ = [
     "ModernPanner",
     "MixerView",
     "SettingsView",
+    "StyleView",
     "SwipeStrip",
 ]

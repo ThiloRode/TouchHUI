@@ -18,6 +18,7 @@ from .events import (
     ButtonEvent,
     FaderEvent,
     HostConnectionQueryEvent,
+    IdentityQueryEvent,
     LcdEvent,
     McuEvent,
     MeterEvent,
@@ -92,6 +93,12 @@ class McuDecoder:
                     center_led=bool(value & 0x40),
                 )
             return None  # Andere CCs interessieren uns nicht.
+
+        # --- MIDI Identity Request (Inquiry) ------------------------------
+        # Format: F0 7E <device_id> 06 01 F7
+        if status == _SYSEX_START and len(message) == 6 and message[1] == 0x7E:
+            if message[3] == 0x06 and message[4] == 0x01:
+                return IdentityQueryEvent(device_id=message[2])
 
         # --- Mackie-SysEx -------------------------------------------------
         # Mindestlaenge: F0 + 3 Hersteller + device_id + Befehl = 6 Bytes.

@@ -13,32 +13,34 @@
             rgba: app.accent_color
         Line:
             points:
-                [self.center_x + self.cap_w, self.cap_y + self.cap_h,
-                self.center_x - self.cap_w, self.cap_y + self.cap_h,
-                self.center_x - self.cap_w, self.cap_y - self.cap_h,
-                self.center_x + self.cap_w, self.cap_y - self.cap_h]
-            width: 4
+                [self.center_x + app.fader_cap_offset_x + self.cap_w, self.cap_y + self.cap_h,
+                self.center_x + app.fader_cap_offset_x - self.cap_w + min(app.fader_cap_corner_radius, self.cap_w, self.cap_h), self.cap_y + self.cap_h,
+                self.center_x + app.fader_cap_offset_x - self.cap_w, self.cap_y + self.cap_h - min(app.fader_cap_corner_radius, self.cap_w, self.cap_h),
+                self.center_x + app.fader_cap_offset_x - self.cap_w, self.cap_y - self.cap_h + min(app.fader_cap_corner_radius, self.cap_w, self.cap_h),
+                self.center_x + app.fader_cap_offset_x - self.cap_w + min(app.fader_cap_corner_radius, self.cap_w, self.cap_h), self.cap_y - self.cap_h,
+                self.center_x + app.fader_cap_offset_x + self.cap_w, self.cap_y - self.cap_h]
+            width: app.fader_cap_line_width
             cap: 'round'
             joint: 'round'
 
         # 2. Indikatorstrich – laeuft nur von links bis zur Mitte,
         #    damit die dB-Anzeige rechts ueberschneidungsfrei bleibt.
         Color:
-            rgba: 1, 1, 1, 0.9
+            rgba: 1, 1, 1, 0.9 if app.fader_center_line_visible else 0.0
         Line:
-            points: [self.center_x - self.cap_w + 26, self.cap_y, self.center_x + 4, self.cap_y]
-            width: 1.0
+            points: [self.center_x + app.fader_cap_offset_x - self.cap_w * 0.42, self.cap_y, self.center_x + app.fader_cap_offset_x + self.cap_w * 0.09, self.cap_y]
+            width: app.fader_center_line_width
 
     # 3. dB-Anzeige am rechten Rand der offenen Kappe.
     Label:
         text: root.db_text
-        font_size: '14sp'
+        font_size: '{}sp'.format(app.fader_indicator_font_sp)
         bold: True
         color: app.accent_color
         size_hint: None, None
         size: 40, 18
-        center_y: root.cap_y
-        center_x: root.center_x + root.cap_w - 18
+        center_y: root.cap_y + app.fader_indicator_offset_y
+        center_x: root.center_x + app.fader_cap_offset_x + root.cap_w + app.fader_indicator_offset_x
 
 
 <ModernPanner>:

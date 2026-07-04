@@ -8,7 +8,6 @@ from touchcontrol.model import ChannelState, MixerState
 from touchcontrol.mcu import ButtonEvent, FaderEvent, LcdEvent, MeterEvent, VPotEvent
 from touchcontrol.mcu.constants import (
     MUTE_BASE,
-    REC_BASE,
     SELECT_BASE,
     SOLO_BASE,
 )
@@ -244,13 +243,13 @@ def test_mixer_state_lcd_update_ueber_kanalgrenze():
     assert mixer.channel(1).name == "CDEF"
 
 
-def test_mixer_state_button_rec_solo_mute():
-    """ButtonEvents fuer Rec/Solo/Mute landen am richtigen Kanal."""
+def test_mixer_state_button_solo_mute_und_rec_ignoriert():
+    """REC wird ignoriert; SOLO/MUTE landen weiterhin am richtigen Kanal."""
     mixer = MixerState()
-    mixer.apply_event(ButtonEvent(note=REC_BASE + 0, pressed=True))
+    mixer.apply_event(ButtonEvent(note=0x00, pressed=True))
     mixer.apply_event(ButtonEvent(note=SOLO_BASE + 3, pressed=True))
     mixer.apply_event(ButtonEvent(note=MUTE_BASE + 7, pressed=True))
-    assert mixer.channel(0).rec is True
+    assert mixer.channel(0).rec is False
     assert mixer.channel(3).solo is True
     assert mixer.channel(7).mute is True
 

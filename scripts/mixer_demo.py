@@ -38,15 +38,17 @@ from kivy.app import App
 from kivy.clock import Clock
 from kivy.core.window import Window
 
+from touchcontrol.controller import SurfaceController
 from touchcontrol.midi import MidiBackend
-from touchcontrol.mcu import McuDecoder, McuEncoder
-from touchcontrol.mcu.events import HostConnectionQueryEvent, LcdEvent
 from touchcontrol.model import MixerState
+from touchcontrol.profile import get_profile
 from touchcontrol.ui import ThemedAppMixin, build_root
 from touchcontrol.ui.theme import DEFAULT_THEME
 
-# Name des virtuellen Ports, den Cubase als MCU-Ein-/Ausgang sieht.
+# Name des virtuellen Ports, den Cubase/Ableton als MCU-Ein-/Ausgang sieht.
 PORT_NAME = "TouchControl"
+# DAW-Profil: "cubase", "ableton" oder "generic"
+DAW = "cubase"
 # Geraete-ID: 0x14 = Mackie Control (Main).
 DEVICE_ID = 0x14
 # Wie oft pro Sekunde MIDI abholen.
@@ -57,57 +59,100 @@ Window.size = (1280, 800)
 
 
 class MixerDemoApp(ThemedAppMixin, App):
-    """Haupt-App: oeffnet den MIDI-Port und zeigt 8 Kanalzuege.
+    """Haupt-App: oeffnet den MIDI-Port und zeigt 8 Kanalzuege."""
 
-    Erbt von :class:`~touchcontrol.ui.app_mixin.ThemedAppMixin` die reaktiven
-    Theme- und DAW-Properties, die von der KV-Oberflaeche referenziert werden.
-    """
+    def _find_rtp_port(self, backend: MidiBackend,
+                       timeout: float = 25.0) -> str | None:
+        """Wartet auf den richtigen rtpmidid Inbound-Port.
+
+        rtpmidid erstellt mehrere ALSA-Ports:
+        - Erster FG-Port  = Pi->Mac (Outbound), erscheint sofort
+        - Zweiter FG-Port = Mac->Pi (Inbound), erscheint erst wenn Mac verbindet
+
+        Strategie: Nach dem ersten Port 5 s warten (damit Mac verbindet
+        und der zweite Port erscheint), dann den LETZTEN nehmen.
+        """
+        import time
+        SETTLE_S = 5.0   # Wartezeit nach erstem Fund
+        deadline = time.monotonic() + timeout
+        first_found: float | None = None
+        rtp_ports: list[str] = []
+
+        while time.monotonic() < deadline:
+            ports = backend.available_inputs()
+            rtp_ports = [
+                p for p in ports
+                if "rtpmidid" in p.lower() and "announcements" not in p.lower()
+            ]
+
+            if rtp_ports:
+                if first_found is None:
+                    first_found = time.monotonic()
+                    print(
+                        f"RTP-Port gefunden ({len(rtp_ports)}x), "
+                        f"warte {SETTLE_S:.0f}s auf Inbound-Port ...",
+                        flush=True,
+                    )
+                elif time.monotonic() - first_found >= SETTLE_S:
+                    # Settle-Zeit abgelaufen → letzten Port nehmen
+                    break
+            else:
+                first_found = None   # Ports verschwunden, neu starten
+                if time.monotonic() > deadline - timeout + 1:
+                    print(f"Warte auf RTP-MIDI Port (max {timeout:.0f} s) ...",
+                          flush=True)
+
+            time.sleep(1.0)
+
+        if rtp_ports:
+            chosen = rtp_ports[-1]
+            print(f"Nehme Port: {chosen}  ({len(rtp_ports)} verfügbar)", flush=True)
+            return chosen
+        return None
 
     def build(self):
-        # Standard-Theme setzen, bevor die Widgets gebaut werden.
         self.set_theme(DEFAULT_THEME)
+        self.load_style_settings()
 
-        # Alle Bausteine anlegen.
-        self._backend = MidiBackend()
-        self._decoder = McuDecoder()
-        self._encoder = McuEncoder()
-        self._mixer = MixerState()
+        backend = MidiBackend()
+        mixer   = MixerState()
 
-        # Virtuellen MIDI-Port oeffnen (Cubase sieht ihn als Geraet).
-        self._backend.open_virtual(PORT_NAME)
-        print(f"Virtueller Port '{PORT_NAME}' geoeffnet.")
+        # RTP-MIDI auf dem Pi automatisch erkennen; wartet bis zu 20 s.
+        # Auf dem Mac (kein rtpmidid) laeuft der Timeout durch und oeffnet
+        # einen virtuellen Port – unveraendertes Verhalten fuer die Entwicklung.
+        rtp_port = self._find_rtp_port(backend, timeout=20.0)
+        if rtp_port:
+            name = rtp_port.split(":")[1].split()[0] if ":" in rtp_port else rtp_port
+            backend.open(input_name=name, output_name=name)
+            print(f"RTP-MIDI Port '{name}' verbunden.", flush=True)
+        else:
+            backend.open_virtual(PORT_NAME)
+            print(f"Virtueller Port '{PORT_NAME}' geoeffnet.", flush=True)
 
-        # Regelmaessig MIDI-Nachrichten abholen (im Kivy-Hauptthread!).
-        Clock.schedule_interval(self._poll_midi, 1.0 / POLL_HZ)
-
-        # Komplette Oberflaeche: Mixer-/Settings-Screen + Wisch-Streifen rechts.
-        return build_root(
-            mixer_state=self._mixer,
-            backend=self._backend,
-            encoder=self._encoder,
+        self._surface = SurfaceController(
+            backend=backend,
+            profile=get_profile(DAW),
+            mixer_state=mixer,
+            device_id=DEVICE_ID,
         )
 
-    def _poll_midi(self, _dt: float) -> None:
-        """Im Kivy-Takt MIDI abholen und als Events in den State einspeisen."""
-        for message in self._backend.poll():
-            event = self._decoder.decode(message)
-            if event is None:
-                continue
+        # Profil an die App binden → ModernFader nutzt kalibrierte Kennlinie
+        self.set_fader_profile(get_profile(DAW))
 
-            if isinstance(event, HostConnectionQueryEvent):
-                # Handshake beantworten, damit Cubase das Geraet akzeptiert.
-                if event.device_id == DEVICE_ID:
-                    reply = self._encoder.host_connection_reply(event.device_id)
-                    self._backend.send(reply)
-            elif isinstance(event, LcdEvent):
-                self._mixer.apply_event(event)
-            else:
-                # Alle anderen bekannten Events (FaderEvent, ...) in den State.
-                self._mixer.apply_event(event)
+        # ui_scale berechnen und bei Fenstergroessenwechsel aktualisieren
+        self.update_ui_scale()
+        Window.bind(on_resize=lambda *_: self.update_ui_scale())
+
+        Clock.schedule_interval(self._surface.poll, 1.0 / POLL_HZ)
+
+        return build_root(
+            mixer_state=mixer,
+            backend=backend,
+            encoder=self._surface._encoder,
+        )
 
     def on_stop(self) -> None:
-        """MIDI-Port beim Beenden sauber schliessen."""
-        self._backend.close()
+        self._surface.close()
 
 
 if __name__ == "__main__":

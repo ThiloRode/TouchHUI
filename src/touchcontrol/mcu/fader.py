@@ -24,11 +24,11 @@ from typing import List, Sequence, Tuple
 #: Statusbyte fuer Pitch-Bend auf Kanal 0 (Kanaele 1-8 -> 0xE0..0xE7).
 PITCH_BEND_STATUS = 0xE0
 
-#: Hoechster 14-bit-Wert, den Cubase als MCU-Fader sendet (+6.02 dB).
-#: Cubase benutzt nie den vollen MIDI-Bereich (0x3FFF), sondern stoppt bei
-#: 0x3BB1. Diesen Wert als Normierungs-Maximum zu verwenden sorgt dafuer,
-#: dass Cubase-Fader-Maximum == Slider-Maximum in der UI.
-MAX_14BIT = 0x3BB1  # = 15281
+#: Hoechster 14-bit-Wert, den Cubase als MCU-Fader sendet (+6 dB Maximum).
+#: Empirisch gemessen: Cubase stoppt bei 15280 (0x3BB0), nicht beim vollen
+#: MIDI-Bereich (0x3FFF = 16383). Werte ueber diesem Maximum werden auf 1.0
+#: begrenzt (fuer DAWs wie Ableton, die den vollen Bereich nutzen).
+MAX_14BIT = 0x3BB0  # = 15280  (empirisch gemessen, Cubase 2026-07-03)
 
 #: Anzahl der Kanaele einer MCU-Einheit (eine Bank).
 CHANNEL_COUNT = 8

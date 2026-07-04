@@ -1,0 +1,83 @@
+{
+  "daw": "ableton",
+  "measured_at": "2026-07-03T15:06:27",
+  "channel": 0,
+  "fader": {
+    "bottom": 0,
+    "top": 16383,
+    "p6": 16383,
+    "p3": 15153,
+    "unity": 13924,
+    "m3": 12694,
+    "m6": 11468,
+    "m10": 9828,
+    "m12": 9009,
+    "m18": 6553,
+    "m24": 4954,
+    "m36": 3064,
+    "m48": 1696,
+    "MAX_14BIT": 16383,
+    "unity_position": 0.8499
+  },
+  "vpot": {
+    "L50": 17,
+    "L38": 18,
+    "L25": 20,
+    "L13": 21,
+    "C": 22,
+    "R13": 23,
+    "R25": 25,
+    "R38": 26,
+    "R50": 27
+  },
+  "meter": {
+    "silence": {
+      "dbfs": "Stille",
+      "level": 0
+    },
+    "m40": {
+      "dbfs": "−40 dBFS",
+      "level": 4
+    },
+    "m30": {
+      "dbfs": "−30 dBFS",
+      "level": 6
+    },
+    "m24": {
+      "dbfs": "−24 dBFS",
+      "level": 7
+    },
+    "m18": {
+      "dbfs": "−18 dBFS",
+      "level": 8
+    },
+    "m12": {
+      "dbfs": "−12 dBFS",
+      "level": 9
+    },
+    "m6": {
+      "dbfs": "−6 dBFS",
+      "level": 10
+    },
+    "m3": {
+      "dbfs": "−3 dBFS",
+      "level": 10
+    },
+    "clip": {
+      "dbfs": "Clip/Max",
+      "level": 11
+    },
+    "p0": {
+      "dbfs": "0 dBFS",
+      "level": 11
+    },
+    "p3": {
+      "dbfs": "+3 dBFS",
+      "level": 11
+    },
+    "p6": {
+      "dbfs": "+6 dBFS",
+      "level": 11
+    }
+  }
+}

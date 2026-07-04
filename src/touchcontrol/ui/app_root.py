@@ -19,6 +19,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from kivy.lang import Builder
+from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.screenmanager import Screen, ScreenManager, SlideTransition
 
@@ -28,12 +29,16 @@ from touchcontrol.model import MixerState
 
 from .mixer_view import MixerView
 from .settings_view import SettingsView
+from .style_view import StyleView
 from .swipe_strip import SwipeStrip
+from .bottom_nav_strip import BottomNavStrip
 
 # Breite des freien Wisch-Streifens am rechten Rand (Pixel).
-STRIP_WIDTH = 34
+#: Breite des Wisch-Streifens rechts (dp-unabhaengig, passt sich der Pixeldichte an).
+STRIP_WIDTH = dp(34)
 
-# KV-Styling nur einmal pro Prozess laden.
+#: Hoehe des unteren Navigations-Streifens (dp).
+NAV_STRIP_HEIGHT = dp(28)
 _KV_LOADED = False
 
 
@@ -70,14 +75,33 @@ def build_root(
     settings_screen.add_widget(SettingsView())
     manager.add_widget(settings_screen)
 
-    screen_order = ["mixer", "settings"]
+    style_screen = Screen(name="style")
+    style_screen.add_widget(StyleView())
+    manager.add_widget(style_screen)
+
+    screen_order = ["mixer", "settings", "style"]
 
     root = BoxLayout(orientation="horizontal")
-    root.add_widget(manager)
+
+    # Linker Bereich: ScreenManager (oben) + Navigations-Streifen (unten)
+    left = BoxLayout(orientation="vertical")
+    left.add_widget(manager)
+    left.add_widget(
+        BottomNavStrip(
+            backend=backend,
+            encoder=encoder,
+            mixer_state=mixer_state,
+            size_hint=(1, None),
+            height=NAV_STRIP_HEIGHT,
+        )
+    )
+    root.add_widget(left)
     root.add_widget(
         SwipeStrip(
             manager=manager,
             screen_order=screen_order,
+            backend=backend,
+            encoder=encoder,
             size_hint=(None, 1),
             width=STRIP_WIDTH,
         )

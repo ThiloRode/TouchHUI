@@ -13,14 +13,20 @@ an. Die Punkte werden in der Theme-Akzentfarbe gezeichnet.
 
 from __future__ import annotations
 
-from typing import List
+from typing import List, Optional
 
 from kivy.app import App
-from kivy.graphics import Color, Ellipse, Rectangle
+from kivy.graphics import Color, Ellipse, Line, Rectangle
+from kivy.metrics import dp
 from kivy.uix.widget import Widget
+
+from touchcontrol.mcu import McuEncoder
+from touchcontrol.midi import MidiBackend
 
 # Ab welcher vertikalen Wischdistanz (Pixel) ein Screen-Wechsel ausgeloest wird.
 _SWIPE_THRESHOLD = 40.0
+# Anzahl Kanaele fuer dezente Zonen-Trennlinien im Streifen.
+_CHANNEL_COUNT   = 8
 
 
 class SwipeStrip(Widget):
@@ -30,10 +36,15 @@ class SwipeStrip(Widget):
     :param screen_order: Reihenfolge der Screen-Namen fuer das Blaettern.
     """
 
-    def __init__(self, manager, screen_order: List[str], **kwargs) -> None:
+    def __init__(self, manager, screen_order: List[str],
+                 backend: Optional[MidiBackend] = None,
+                 encoder: Optional[McuEncoder] = None,
+                 **kwargs) -> None:
         super().__init__(**kwargs)
         self._manager = manager
-        self._order = list(screen_order)
+        self._order   = list(screen_order)
+        self._backend = backend
+        self._encoder = encoder or McuEncoder()
 
         with self.canvas.before:
             self._bg_color = Color(0.10, 0.10, 0.13, 1)
@@ -58,7 +69,6 @@ class SwipeStrip(Widget):
     # ------------------------------------------------------------------
 
     def _on_bg_color(self, _app, rgba) -> None:
-        # Streifen leicht abgedunkelt gegenueber den Panels.
         self._bg_color.rgba = [rgba[0] * 0.8, rgba[1] * 0.8, rgba[2] * 0.8, 1]
 
     def _accent(self) -> list:
@@ -76,6 +86,14 @@ class SwipeStrip(Widget):
             return
         current = self._manager.current if self._manager is not None else None
         accent = self._accent()
+
+        # Dezente Trenn-Linien zwischen Kanal-Zonen (REC-Zonen)
+        with self.canvas.after:
+            Color(*accent[:3], 0.08)
+            zone_h = self.height / _CHANNEL_COUNT
+            for i in range(1, _CHANNEL_COUNT):
+                y = self.top - i * zone_h
+                Line(points=[self.x, y, self.right, y], width=0.5)
 
         dot = 10.0
         gap = 18.0
@@ -102,6 +120,7 @@ class SwipeStrip(Widget):
         if self.collide_point(*touch.pos):
             touch.grab(self)
             touch.ud["swipe_start_y"] = touch.y
+            touch.ud["swipe_start_x"] = touch.x
             return True
         return super().on_touch_down(touch)
 
@@ -109,6 +128,7 @@ class SwipeStrip(Widget):
         if touch.grab_current is self:
             touch.ungrab(self)
             dy = touch.y - touch.ud.get("swipe_start_y", touch.y)
+
             if dy >= _SWIPE_THRESHOLD:
                 self._go(+1, direction_up=True)
             elif dy <= -_SWIPE_THRESHOLD:

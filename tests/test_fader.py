@@ -17,8 +17,8 @@ def test_unten_ist_null():
 
 
 def test_oben_ist_maximum():
-    # Position 1.0 -> MAX_14BIT (0x3BB1 = 15281) -> LSB=0x31, MSB=0x77.
-    assert fader_to_pitch_bend(0, 1.0) == [0xE0, 0x31, 0x77]
+    # Position 1.0 -> MAX_14BIT (0x3BB0 = 15280, empirisch gemessen) -> LSB=0x30, MSB=0x77.
+    assert fader_to_pitch_bend(0, 1.0) == [0xE0, 0x30, 0x77]
 
 
 def test_statusbyte_enthaelt_kanal():
@@ -31,7 +31,7 @@ def test_statusbyte_enthaelt_kanal():
 def test_position_wird_geclamped():
     # Werte ausserhalb 0..1 werden begrenzt, nicht abgelehnt.
     assert fader_to_pitch_bend(0, -1.0) == [0xE0, 0x00, 0x00]
-    assert fader_to_pitch_bend(0, 2.0) == [0xE0, 0x31, 0x77]
+    assert fader_to_pitch_bend(0, 2.0)  == [0xE0, 0x30, 0x77]
 
 
 def test_ungueltiger_kanal_wirft():
@@ -54,9 +54,9 @@ def test_datenbytes_immer_7bit():
 # ----------------------------------------------------------------------
 def test_decode_minimum_und_maximum():
     assert pitch_bend_to_fader([0xE0, 0x00, 0x00]) == (0, 0.0)
-    # MAX_14BIT (0x3BB1) dekodiert exakt zu 1.0.
-    assert pitch_bend_to_fader([0xE0, 0x31, 0x77]) == (0, 1.0)
-    # Werte ueber MAX_14BIT (alter MIDI-Max 0x3FFF) werden auf 1.0 begrenzt.
+    # MAX_14BIT (0x3BB0 = 15280, empirisch gemessen) dekodiert exakt zu 1.0.
+    assert pitch_bend_to_fader([0xE0, 0x30, 0x77]) == (0, 1.0)
+    # Werte ueber MAX_14BIT (MIDI-Max 0x3FFF, z.B. Ableton) werden auf 1.0 begrenzt.
     assert pitch_bend_to_fader([0xE0, 0x7F, 0x7F]) == (0, 1.0)
 
 

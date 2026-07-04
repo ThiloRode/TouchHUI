@@ -18,6 +18,9 @@ dev = ["pytest>=8.0"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+touchcontrol = ["ui/*.kv", "ui/*.json"]
+
 [tool.pytest.ini_options]
 # Tests liegen in tests/, unser Code in src/ - daher src auf den Importpfad legen,
 # damit Tests "import touchcontrol..." nutzen koennen, ohne das Paket installieren zu muessen.

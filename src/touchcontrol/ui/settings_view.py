@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from kivy.app import App
 from kivy.graphics import Color, Rectangle
+from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
@@ -42,8 +43,8 @@ class SettingsView(BoxLayout):
     def __init__(self, **kwargs) -> None:
         super().__init__(
             orientation="vertical",
-            spacing=18,
-            padding=[40, 30, 40, 30],
+            spacing=dp(16),
+            padding=[dp(40), dp(28), dp(40), dp(28)],
             **kwargs,
         )
         self._app = App.get_running_app()
@@ -80,21 +81,21 @@ class SettingsView(BoxLayout):
             self._apply_bg_color(self._app, self._app.bg_color)
 
         # Titel.
-        self.add_widget(self._heading("EINSTELLUNGEN", font_size=24, accent=True))
+        self.add_widget(self._heading("EINSTELLUNGEN", font_size=sp(20), accent=True))
 
         # --- Sektion: DAW-Skalierung ---
-        self.add_widget(self._heading("DAW Skalierung", font_size=16))
+        self.add_widget(self._heading("DAW Skalierung", font_size=sp(14)))
         daw_box = BoxLayout(
-            orientation="vertical", spacing=10, size_hint=(None, None)
+            orientation="vertical", spacing=dp(8), size_hint=(None, None)
         )
-        daw_box.size = (360, 110)
+        daw_box.size = (dp(360), dp(110))
         for label, key in _DAW_CHOICES:
             btn = Button(
                 text=label,
                 bold=True,
                 background_normal="",
                 size_hint=(1, None),
-                height=48,
+                height=dp(46),
             )
             btn.bind(on_release=lambda _b, k=key: self._select_daw(k))
             self._daw_buttons[key] = btn
@@ -102,18 +103,18 @@ class SettingsView(BoxLayout):
         self.add_widget(daw_box)
 
         # --- Sektion: Dark-Mode-Themes ---
-        self.add_widget(self._heading("Dark Mode Themes", font_size=16))
+        self.add_widget(self._heading("Dark Mode Themes", font_size=sp(14)))
         theme_box = BoxLayout(
-            orientation="vertical", spacing=10, size_hint=(None, None)
+            orientation="vertical", spacing=dp(8), size_hint=(None, None)
         )
-        theme_box.size = (360, len(THEME_ORDER) * 54)
+        theme_box.size = (dp(360), len(THEME_ORDER) * dp(52))
         for key in THEME_ORDER:
             btn = Button(
                 text=THEMES[key]["name"],
                 bold=True,
                 background_normal="",
                 size_hint=(1, None),
-                height=44,
+                height=dp(42),
             )
             btn.bind(on_release=lambda _b, k=key: self._select_theme(k))
             self._theme_buttons[key] = btn
@@ -123,13 +124,13 @@ class SettingsView(BoxLayout):
         # Fuellt den Rest, damit alles oben buendig sitzt.
         self.add_widget(Label(size_hint=(1, 1)))
 
-    def _heading(self, text: str, font_size: int, accent: bool = False) -> Label:
+    def _heading(self, text: str, font_size, accent: bool = False) -> Label:
         lbl = Label(
             text=text,
-            font_size=f"{font_size}sp",
+            font_size=font_size if isinstance(font_size, str) else font_size,
             bold=True,
             size_hint=(1, None),
-            height=font_size + 16,
+            height=dp(font_size * 1.8) if isinstance(font_size, (int, float)) else dp(28),
             halign="left",
             valign="middle",
             color=(1, 1, 1, 0.9),

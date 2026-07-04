@@ -68,6 +68,25 @@ class McuEncoder:
         return [0xF0, *_MACKIE_MFR, device_id, _CMD_HOST_REPLY,
                 *seriennummer, *challenge_response, 0xF7]
 
+    def identity_reply(self, device_id: int = 0x00) -> List[int]:
+        """Antwortet auf den Universal Identity Request der DAW.
+
+        Mackie Control Universal identifiziert sich als:
+        - Hersteller-ID: 00 00 66 (Mackie)
+        - Family-Code: 14 00 (Mackie Control)
+        - Member-Code: 00 00
+        - Software-Version: 01 00 00 00
+
+        :param device_id: Meistens 0x00.
+        :returns: SysEx-Nachricht als Liste von Byte-Werten.
+        """
+        manufacturer = [0x00, 0x00, 0x66]
+        family = [0x14, 0x00]
+        member = [0x00, 0x00]
+        version = [0x01, 0x00, 0x00, 0x00]
+        return [0xF0, 0x7E, device_id, 0x06, 0x02,
+                *manufacturer, *family, *member, *version, 0xF7]
+
     def fader_position(self, channel: int, position: float) -> List[int]:
         """Faderposition als Pitch-Bend-Nachricht kodieren.
 
@@ -93,6 +112,16 @@ class McuEncoder:
             [_NOTE_ON, note, _VELOCITY_ON],
             [_NOTE_ON, note, _VELOCITY_OFF],
         ]
+
+    def button_state(self, note: int, pressed: bool) -> List[int]:
+        """Taster-Zustand als Note-On-Nachricht kodieren.
+
+        :param note: MIDI-Note des Tasters (siehe :mod:`touchcontrol.mcu.constants`).
+        :param pressed: True fuer gedrueckt (Velocity 0x7F), False fuer losgelassen (Velocity 0x00).
+        :returns: MIDI-Nachricht als Liste von Byte-Werten.
+        """
+        velocity = _VELOCITY_ON if pressed else _VELOCITY_OFF
+        return [_NOTE_ON, note, velocity]
 
     def vpot_rotate(self, channel: int, ticks: int) -> List[int]:
         """Eine V-Pot-Drehung (Pan) als relative Control-Change-Nachricht kodieren.
